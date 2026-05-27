@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Management System</title>    
+
+    <!-- Icons & Styles -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Minimal critical CSS for new elements (avoids external CSS dependency) */
+        .inventory-summary {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+            font-weight: 500;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .stat-card h3 {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1.8rem;
+        }
+        .stat-card h3 span {
+            display: inline-block;
+        }
+        .stat-card h3 .separator {
+            color: #adb5bd;
+            font-size: 1.5rem;
+            margin: 0 4px;
+        }
+        .quantity-badge {
+            background: #e9ecef;
+            color: #495057;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: 600;
+            margin: 0 3px;
+        }
+        .status-available { color: #28a745; font-weight: 600; }
+        .status-borrowed { color: #dc3545; font-weight: 600; }
+        
+        /* CRITICAL: Quantity badges in books table */
+        .title-quantity-badges {
+            display: flex;
+            gap: 6px;
+            margin-top: 6px;
+            flex-wrap: wrap;
+        }
+        .book-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        .title-quantity-badges .quantity-badge {
+            padding: 3px 8px;
+            font-size: 0.75rem;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+        .title-quantity-badges .status-available {
+            background: rgba(40, 167, 69, 0.15);
+            color: #28a745;
+        }
+        .title-quantity-badges .status-borrowed {
+            background: rgba(220, 53, 69, 0.15);
+            color: #dc3545;
+        }
+        .title-quantity-badges .total-copies {
+            background: rgba(67, 97, 238, 0.15);
+            color: #4361ee;
+            font-weight: 700;
+        }
+        #books-table td:nth-child(2) {
+            min-width: 200px;
+            vertical-align: top;
+            padding-top: 12px;
+            padding-bottom: 12px;
+        }
+        @media (max-width: 768px) {
+            .title-quantity-badges {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 3px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- ================= LOGIN PAGE ================= -->
+<div id="login-page" class="login-page">
+    <div class="login-box">
+        <h2><i class="fas fa-lock"></i> Login</h2>
+        <input type="text" id="login-username" placeholder="Username">
+        <input type="password" id="login-password" placeholder="Password">
+        <button id="login-btn">Login</button>
+        <p id="login-error"></p>
+    </div>
+</div>
+
+<!-- ================= MAIN APP ================= -->
+<div id="app">
+<header>
+    <div class="container">
+        <div class="header-content">
+            <div class="logo-container">
+                <img src="http://localhost:5000/static/logo.jpeg"
+                     alt="Althamash Smart Library Logo"
+                     class="logo-img">
+                <div class="title-container">
+                    <h1>Library Management System</h1>
+                    <p>Althamash Smart Library</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<div class="container">
+
+    <!-- ================= DASHBOARD ================= -->
+    <section id="dashboard-section" class="section">
+        <div class="stats-container">
+            <!-- CRITICAL FIX: Combined Titles/Copies metric in single card -->
+            <div class="stat-card">
+                <i class="fas fa-book"></i>
+                <h3>
+                    <span id="distinct-titles">0</span>
+                    <span class="separator">/</span>
+                    <span id="total-copies">0</span>
+                </h3>
+                <p>Titles / Total Copies</p>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-users"></i>
+                <h3 id="total-members">0</h3>
+                <p>Registered Members</p>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-exchange-alt"></i>
+                <h3 id="borrowed-copies">0</h3>
+                <p>Borrowed Copies</p>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-check-circle"></i>
+                <h3 id="available-copies">0</h3>
+                <p>Available Copies</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= MAIN CONTENT ================= -->
+    <div class="main-content">
+
+        <!-- ================= SIDEBAR ================= -->
+        <div class="sidebar">
+            <h3>Navigation</h3>
+            <ul>
+                <li><a href="#" class="nav-link active" data-section="dashboard-section"><i class="fas fa-home"></i> Dashboard</a></li>
+                <li><a href="#" class="nav-link" data-section="books-section"><i class="fas fa-book"></i> Manage Books</a></li>
+                <li><a href="#" class="nav-link" data-section="members-section"><i class="fas fa-user"></i> Manage Members</a></li>
+                <li><a href="#" class="nav-link" data-section="transactions-section"><i class="fas fa-history"></i> Transaction History</a></li>
+                <li><a href="#" id="logout-btn"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
+            </ul>
+        </div>
+
+        <!-- ================= CONTENT AREA ================= -->
+        <div class="content-area">
+
+            <!-- ===== BOOKS SECTION ===== -->
+            <section id="books-section" class="section" style="display:none">
+                <div class="section-header">
+                    <h2>Book Management</h2>
+                    <button class="btn btn-primary" id="add-book-btn">
+                        <i class="fas fa-plus"></i> Add New Book
+                    </button>
+                </div>
+
+                <!-- 🔍 SEARCH BAR -->
+                <input
+                    type="text"
+                    id="book-search-input"
+                    placeholder="🔍 Search by Title, Author or ISBN"
+                    onkeyup="searchBooks()"
+                >
+                
+                <!-- ✅ INVENTORY SUMMARY (NEW) -->
+                <div class="inventory-summary">
+                    <i class="fas fa-cubes"></i> 
+                    <strong>Inventory:</strong> 
+                    <span class="quantity-badge"><span id="summary-distinct-titles">0</span> Titles</span> • 
+                    <span class="quantity-badge"><span id="summary-total-copies">0</span> Physical Copies</span> • 
+                    <span class="quantity-badge status-available"><span id="summary-available-copies">0</span> Available</span> • 
+                    <span class="quantity-badge status-borrowed"><span id="summary-borrowed-copies">0</span> Borrowed</span>
+                </div>
+
+                <div class="table-container">
+                    <table id="books-table">
+                        <thead>
+                            <tr>
+                                <th>Book ID</th>
+                                <th>Title & Quantity</th> <!-- COMBINED COLUMN -->
+                                <th>Author</th>
+                                <th>Genre</th>
+                                <th>Status</th>
+                                <th>Due/Return</th> <!-- ✅ ADDED: Critical for borrow workflow -->
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- ===== MEMBERS SECTION ===== -->
+            <section id="members-section" class="section" style="display:none">
+                <div class="section-header">
+                    <h2>Manage Members</h2>
+                    <button class="btn btn-primary" id="add-member-btn">
+                        <i class="fas fa-user-plus"></i> Add Member
+                    </button>
+                </div>
+
+                <div class="table-container">
+                    <table id="members-table">
+                        <thead>
+                            <tr>
+                                <th>Member ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- ===== TRANSACTIONS SECTION ===== -->
+            <section id="transactions-section" class="section" style="display:none">
+                <div class="section-header">
+                    <h2>Transaction History</h2>
+                </div>
+
+                <div class="table-container">
+                    <table id="transactions-table">
+                        <thead>
+                            <tr>
+                                <th>Book ID</th>
+                                <th>Member ID</th>
+                                <th>Borrow Date</th>
+                                <th>Return Date</th>
+                                <th>Fine (₹)</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- ================= ADD BOOK MODAL ================= -->
+<div class="modal" id="add-book-modal">
+    <div class="modal-content">
+        <span class="close-modal">&times;</span>
+        <h2>Add New Book Copy</h2>
+        <form id="add-book-form">
+            <input id="book-title" placeholder="Title" required>
+            <input id="book-author" placeholder="Author" required>
+            <input id="book-genre" placeholder="Genre">
+            <input id="book-isbn" placeholder="ISBN (Optional)">
+            <div style="background:#e3f2fd; padding:12px; border-radius:8px; margin:10px 0; font-size:0.9em;">
+                <i class="fas fa-info-circle"></i> 
+                Adding a single physical copy. For multiple copies, submit this form multiple times or use Excel import.
+            </div>
+            <button class="btn btn-primary" type="submit">Add Copy</button>
+        </form>
+    </div>
+</div>
+
+<!-- ================= ADD MEMBER MODAL ================= -->
+<div class="modal" id="add-member-modal">
+    <div class="modal-content">
+        <span class="close-modal">&times;</span>
+        <h2>Add Member</h2>
+        <form id="add-member-form">
+            <input id="member-name" placeholder="Name" required>
+            <input id="member-email" placeholder="Email" required>
+            <input id="member-phone" placeholder="Phone" required>
+            <button class="btn btn-primary" type="submit">Add Member</button>
+        </form>
+    </div>
+</div>
+
+<!-- ================= BORROW BOOK MODAL ================= -->
+<div class="modal" id="borrow-book-modal">
+    <div class="modal-content">
+        <span class="close-modal">&times;</span>
+        <h2>Borrow Book Copy</h2>
+        <form id="borrow-book-form">
+            <input id="member-id" type="number" placeholder="Member ID" required>
+            <input id="book-id" readonly placeholder="Selected Book Copy ID">
+            <input id="due-date" type="date" required>
+            <div style="background:#fff8e1; padding:10px; border-radius:6px; margin-top:8px; font-size:0.85em;">
+                <i class="fas fa-exclamation-triangle" style="color:#ffc107;"></i> 
+                Only available copies can be borrowed. Fine: ₹5/day late.
+            </div>
+            <button class="btn btn-primary" type="submit">Borrow Copy</button>
+        </form>
+    </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+// CRITICAL: Update stats display to use new backend metrics
+document.addEventListener('DOMContentLoaded', function() {
+    // Monkey-patch existing stats loader if needed
+    const originalLoadStats = window.loadStats;
+    window.loadStats = function() {
+        fetch('/api/stats')
+            .then(response => response.json())
+            .then(data => {
+                // Update DASHBOARD with new metrics
+                document.getElementById('distinct-titles').textContent = data.distinct_titles || 0;
+                document.getElementById('total-copies').textContent = data.total_books || 0; // total_books = physical copies
+                document.getElementById('total-members').textContent = data.total_members || 0;
+                document.getElementById('borrowed-copies').textContent = data.borrowed_books || 0;
+                document.getElementById('available-copies').textContent = data.available_books || 0;
+                
+                // Update BOOKS SECTION SUMMARY (visible when section is active)
+                document.getElementById('summary-distinct-titles').textContent = data.distinct_titles || 0;
+                document.getElementById('summary-total-copies').textContent = data.total_books || 0;
+                document.getElementById('summary-available-copies').textContent = data.available_books || 0;
+                document.getElementById('summary-borrowed-copies').textContent = data.borrowed_books || 0;
+                
+                // Call original implementation if exists (for other stats)
+                if (originalLoadStats && originalLoadStats !== window.loadStats) {
+                    originalLoadStats();
+                }
+            })
+            .catch(error => {
+                console.error('Stats load failed:', error);
+                // Fallback to original implementation
+                if (originalLoadStats) originalLoadStats();
+            });
+    };
+    
+    // Initialize stats on load
+    if (typeof loadStats === 'function') {
+        loadStats();
+        // Refresh every 30 seconds for real-time updates
+        setInterval(loadStats, 30000);
+    }
+});
+</script>
+</body>
+</html>
